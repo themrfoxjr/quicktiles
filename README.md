@@ -57,9 +57,10 @@ The site is plain static files at the repository root, so Pages serves it direct
 Settings → Pages → Deploy from a branch → `main` / `/ (root)`.
 
 Custom domain: `quicktiles.1pagetool.com` is set in Settings → Pages and in `CNAME`.
-In Cloudflare (zone `1pagetool.com`), add a proxied `CNAME` for `quicktiles` pointing
-to `themrfoxjr.github.io`, with SSL/TLS mode **Full** — the same setup as
-`jpg.1pagetool.com`.
+In Cloudflare (zone `1pagetool.com`) it is a proxied `CNAME` for `quicktiles` pointing to
+`themrfoxjr.github.io`, with SSL/TLS mode **Full** — the same setup as `jpg.1pagetool.com`.
+The record was created through the Cloudflare API; `http://` requests redirect to `https://`
+at Cloudflare's edge.
 
 ## Notes and limits
 
