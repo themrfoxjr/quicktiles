@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quicktiles — crop and straighten tileable textures</title>
+  <meta name="description" content="Crop and rotate any image until it tiles cleanly. Drag, nudge pixel by pixel, watch the repeat update live, and download as PNG, JPG, WebP or AVIF — all in your browser.">
+  <meta name="theme-color" content="#181714">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="wordmark" href="./" aria-label="Quicktiles home">
+      <svg class="wordmark-mark" width="19" height="19" viewBox="0 0 22 22" aria-hidden="true">
+        <rect x="0" y="0" width="9" height="9" fill="currentColor"/>
+        <rect x="13" y="0" width="9" height="9" fill="currentColor"/>
+        <rect x="0" y="13" width="9" height="9" fill="currentColor"/>
+        <rect x="13" y="13" width="9" height="9" fill="#c8371c"/>
+      </svg>
+      <span>quicktiles</span>
+    </a>
+    <dl class="spec" aria-label="Tool facts">
+      <div><dt>Runs</dt><dd>on your device</dd></div>
+      <div><dt>Nudge</dt><dd>1 px · 0.1°</dd></div>
+      <div><dt>Export</dt><dd>PNG · JPG · WebP · AVIF</dd></div>
+    </dl>
+  </header>
+
+  <main id="main">
+    <!-- ============ start view ============ -->
+    <section class="start" id="startView" aria-labelledby="heroTitle">
+      <div class="hero">
+        <div class="hero-copy">
+          <h1 id="heroTitle">Make it tile.</h1>
+          <p class="lede">Crop and straighten any image until it repeats cleanly. Drag the crop, nudge it a pixel at a time, and watch the tile fill the wall before you download.</p>
+          <p class="aside">PNG, JPG, WebP, GIF, BMP or AVIF. Nothing is uploaded.</p>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="tile-wall">
+            <div class="hero-frame">
+              <span class="hero-knob"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <label class="tray" id="tray">
+        <input type="file" id="fileInput" class="file-input" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif,image/*">
+        <span class="crop crop-tl" aria-hidden="true"></span>
+        <span class="crop crop-tr" aria-hidden="true"></span>
+        <span class="crop crop-bl" aria-hidden="true"></span>
+        <span class="crop crop-br" aria-hidden="true"></span>
+        <span class="tray-icon" aria-hidden="true">
+          <svg width="52" height="52" viewBox="0 0 52 52" fill="none">
+            <rect x="4.5" y="4.5" width="18" height="18" stroke="currentColor"/>
+            <rect x="29.5" y="4.5" width="18" height="18" stroke="currentColor"/>
+            <rect x="4.5" y="29.5" width="18" height="18" stroke="currentColor"/>
+            <rect x="29.5" y="29.5" width="18" height="18" fill="#c8371c" stroke="#c8371c"/>
+          </svg>
+        </span>
+        <span class="tray-title">Drop an image here</span>
+        <span class="tray-sub">or choose a file from your device — it never leaves this computer.</span>
+        <span class="btn btn-paper tray-btn">Choose image</span>
+      </label>
+      <p class="tray-alt"><button class="link-strong" id="sampleBtn" type="button">No image handy? Try a sample texture</button></p>
+      <p class="notice" id="startNotice" role="status" hidden></p>
+
+      <ol class="steps">
+        <li>
+          <h2>Drop an image</h2>
+          <p>Any PNG, JPG, WebP, GIF, BMP or AVIF straight from your device.</p>
+        </li>
+        <li>
+          <h2>Crop and straighten</h2>
+          <p>Drag on the image to draw a crop. Grab any handle and nudge it with the arrow keys, one pixel at a time.</p>
+        </li>
+        <li>
+          <h2>Check the repeat</h2>
+          <p>The tile redraws on every change. Turn the red knob to rotate, or step the angle 0.1° at a time from the keyboard.</p>
+        </li>
+        <li>
+          <h2>Download</h2>
+          <p>Pick PNG, JPG, WebP or AVIF and save the finished tile.</p>
+        </li>
+      </ol>
+    </section>
+
+    <!-- ============ editor view ============ -->
+    <section class="editor" id="editorView" aria-label="Tile editor" hidden>
+      <div class="editor-bar">
+        <div class="file-meta">
+          <h2 class="file-name" id="fileName">—</h2>
+          <p class="file-dims" id="fileDims"></p>
+        </div>
+        <div class="editor-bar-actions">
+          <label class="btn btn-ghost btn-sm">
+            Replace image
+            <input type="file" id="replaceInput" class="file-input" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif,image/*">
+          </label>
+          <button class="btn btn-ghost btn-sm" id="resetBtn" type="button">Reset</button>
+        </div>
+      </div>
+      <p class="notice" id="editorNotice" role="status" hidden></p>
+
+      <div class="workspace">
+        <div class="workspace-main">
+          <div class="board" id="board">
+            <div class="stage-viewport" id="stageViewport">
+              <canvas id="stageCanvas" aria-label="Source image with the crop frame overlaid. Dimmed areas are outside the tile."></canvas>
+              <div class="crop-box" id="cropBox" tabindex="0" role="group" aria-label="Crop area. Drag to move it, or use the arrow keys to move it one pixel at a time.">
+                <span class="grid-line grid-v1" aria-hidden="true"></span>
+                <span class="grid-line grid-v2" aria-hidden="true"></span>
+                <span class="grid-line grid-h1" aria-hidden="true"></span>
+                <span class="grid-line grid-h2" aria-hidden="true"></span>
+
+                <button class="handle h-nw" data-handle="nw" type="button" aria-label="Top-left corner handle"></button>
+                <button class="handle h-n" data-handle="n" type="button" aria-label="Top handle"></button>
+                <button class="handle h-ne" data-handle="ne" type="button" aria-label="Top-right corner handle"></button>
+                <button class="handle h-e" data-handle="e" type="button" aria-label="Right handle"></button>
+                <button class="handle h-se" data-handle="se" type="button" aria-label="Bottom-right corner handle"></button>
+                <button class="handle h-s" data-handle="s" type="button" aria-label="Bottom handle"></button>
+                <button class="handle h-sw" data-handle="sw" type="button" aria-label="Bottom-left corner handle"></button>
+                <button class="handle h-w" data-handle="w" type="button" aria-label="Left handle"></button>
+
+                <span class="rotate-stem" aria-hidden="true"></span>
+                <button class="rotate-handle" id="rotateHandle" type="button" aria-label="Rotation handle. Drag to rotate, or use the left and right arrow keys for 0.1 degree steps.">
+                  <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                    <path d="M14.6 6.4A6.2 6.2 0 1 0 15.1 10" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+                    <path d="M15.6 2.6v4.2h-4.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="readout-panel">
+            <div class="fieldset">
+              <span class="fieldset-label" id="cropLabel">Crop</span>
+              <label class="num-field"><span>X</span><input id="inX" type="number" step="1" inputmode="numeric" aria-label="Crop left edge, in pixels" value="0"></label>
+              <label class="num-field"><span>Y</span><input id="inY" type="number" step="1" inputmode="numeric" aria-label="Crop top edge, in pixels" value="0"></label>
+              <label class="num-field"><span>W</span><input id="inW" type="number" step="1" min="1" inputmode="numeric" aria-label="Crop width, in pixels" value="0"></label>
+              <label class="num-field"><span>H</span><input id="inH" type="number" step="1" min="1" inputmode="numeric" aria-label="Crop height, in pixels" value="0"></label>
+            </div>
+            <div class="fieldset">
+              <span class="fieldset-label">Angle</span>
+              <label class="num-field"><input id="inAngle" type="number" step="0.1" inputmode="decimal" aria-label="Rotation angle in degrees" value="0"><span>°</span></label>
+              <button class="chip-btn" id="zeroAngleBtn" type="button" title="Rotate back to 0° around the crop centre">0°</button>
+            </div>
+            <button class="chip-btn chip-fit" id="fitBtn" type="button" title="Shrink the crop so no corner falls outside the image">Fit inside image</button>
+          </div>
+
+          <p class="keys-hint">
+            <span><b>Drag</b> on the image to draw a crop, or inside it to move.</span>
+            <span>Click a handle, then <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> nudge 1&nbsp;px — hold <kbd>Shift</kbd> for 10&nbsp;px.</span>
+            <span>Drag the red knob to rotate, or focus it and use <kbd>←</kbd><kbd>→</kbd> for 0.1° steps.</span>
+          </p>
+        </div>
+
+        <aside class="workspace-side">
+          <section class="panel preview-panel" aria-labelledby="previewTitle">
+            <div class="panel-head">
+              <h3 id="previewTitle">Repeat check</h3>
+              <div class="seg" role="group" aria-label="Number of repeats in the preview" id="repeatSeg">
+                <button type="button" data-repeat="2" class="is-active" aria-pressed="true">2×2</button>
+                <button type="button" data-repeat="3" aria-pressed="false">3×3</button>
+                <button type="button" data-repeat="4" aria-pressed="false">4×4</button>
+                <button type="button" data-repeat="5" aria-pressed="false">5×5</button>
+              </div>
+            </div>
+            <div class="preview-wrap" id="previewWrap">
+              <canvas id="previewCanvas" aria-label="Tiled preview of the cropped and rotated image"></canvas>
+            </div>
+            <div class="preview-foot">
+              <label class="zoom-field">
+                <span>Zoom</span>
+                <input type="range" id="zoomRange" min="50" max="300" step="10" value="100">
+                <output id="zoomOut" for="zoomRange">100%</output>
+              </label>
+              <span class="preview-size" id="previewSize"></span>
+            </div>
+            <p class="warn" id="previewWarn" role="status" hidden>
+              <span id="warnText"></span>
+              <button class="link" id="warnFit" type="button">Fit inside</button>
+            </p>
+          </section>
+
+          <section class="panel export-panel" aria-labelledby="exportTitle">
+            <div class="panel-head">
+              <h3 id="exportTitle">Download</h3>
+            </div>
+            <fieldset class="format-set">
+              <legend>File type</legend>
+              <div class="seg seg-wide" id="formatSeg">
+                <label><input type="radio" name="format" value="png" checked><span>PNG<small>.png</small></span></label>
+                <label><input type="radio" name="format" value="jpeg"><span>JPG<small>.jpg</small></span></label>
+                <label><input type="radio" name="format" value="webp"><span>WebP<small>.webp</small></span></label>
+                <label id="avifOption"><input type="radio" name="format" value="avif"><span>AVIF<small>.avif</small></span></label>
+              </div>
+            </fieldset>
+            <div class="export-row" id="qualityRow" hidden>
+              <label for="qualityRange">Quality</label>
+              <input type="range" id="qualityRange" min="50" max="100" step="1" value="92">
+              <output id="qualityOut" for="qualityRange">92%</output>
+            </div>
+            <div class="export-row" id="matteRow" hidden>
+              <label for="matteColor">Matte</label>
+              <input type="color" id="matteColor" value="#ffffff">
+              <span class="export-note">JPG has no transparency. Any empty corners fill with this colour.</span>
+            </div>
+            <button class="btn btn-accent btn-lg btn-block" id="downloadBtn" type="button">Download PNG</button>
+            <p class="export-hint" id="exportHint"><span id="exportHintTop"></span><span id="exportHintBottom"></span></p>
+          </section>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>Images are cropped, rotated and exported on your device and never uploaded. Only the fonts come from a CDN.</p>
+    <p class="footer-credit">1page tool</p>
+  </footer>
+
+  <p class="sr-only" id="liveStatus" aria-live="polite"></p>
+  <noscript><p class="noscript">Quicktiles needs JavaScript to crop and export images in your browser.</p></noscript>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
