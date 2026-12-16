@@ -65,6 +65,10 @@ In Cloudflare (zone `1pagetool.com`) it is a proxied `CNAME` for `quicktiles` po
 The record was created through the Cloudflare API; `http://` requests redirect to `https://`
 at Cloudflare's edge.
 
+Cloudflare caches `.css` and `.js` per edge location for hours, so each release bumps the
+`?v=` query on `styles.css` and `app.js` in `index.html`. Bump it whenever either file changes,
+otherwise some visitors can pair the new HTML with a cached old stylesheet or script.
+
 ## Notes and limits
 
 - Images are limited to 100 megapixels and 16,000 px on an edge.
