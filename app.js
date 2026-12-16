@@ -6,6 +6,10 @@ const TILE_MAX = 1280;              // working resolution of the tile used for t
 const MAX_EDGE = 16000;
 const MAX_PIXELS = 100_000_000;
 const SNAP_TOLERANCE = 1.5;         // degrees: rotation snaps to 0 / 90 / 180 within this range
+const ZOOM_MIN = 0.5;               // preview zoom limits (1 = the n × n repeat fits the pane)
+const ZOOM_MAX = 4;
+const ZOOM_BUTTON_STEP = 0.25;
+const PAN_KEY_STEP = 40;            // CSS px moved per arrow key press on the preview
 
 const HANDLE_EDGES = {
   nw: { left: true, top: true },
@@ -49,7 +53,10 @@ const state = {
   dpr: 1,
   drag: null,                        // active pointer gesture
   repeat: 2,
-  zoom: 1,
+  zoom: 1,                           // 1 = the n × n repeat fits the preview pane
+  panX: 0,                           // preview pan offset in CSS px; the tile plane is endless
+  panY: 0,
+  panDrag: null,                     // active drag inside the preview
   format: "png",
   quality: 0.92,
   matte: "#ffffff",
@@ -98,6 +105,9 @@ const previewCanvas = $("previewCanvas");
 const repeatSeg = $("repeatSeg");
 const zoomRange = $("zoomRange");
 const zoomOut = $("zoomOut");
+const zoomMinus = $("zoomMinus");
+const zoomPlus = $("zoomPlus");
+const zoomReset = $("zoomReset");
 const previewSize = $("previewSize");
 const previewWarn = $("previewWarn");
 const warnText = $("warnText");
@@ -534,38 +544,67 @@ function drawPreview() {
   ctx.globalAlpha = 1;
   ctx.fillStyle = "#0e0d0b";
   ctx.fillRect(0, 0, pw, ph);
-  drawChecker(ctx, 0, 0, pw, ph, 10, "#1b1a17", "#151412");
+
+  // The tile repeats without end, so the pane is always full: matte ground for
+  // JPG (which has no alpha), a checkerboard for every other format.
+  if (state.format === "jpeg") {
+    ctx.fillStyle = state.matte;
+    ctx.fillRect(0, 0, pw, ph);
+  } else {
+    drawChecker(ctx, 0, 0, pw, ph, 10, "#1b1a17", "#151412");
+  }
 
   const c = state.crop;
   const n = state.repeat;
   const zoom = state.zoom;
   const ar = c.w / c.h;
-  const cellW = Math.min(pw / n, (ph / n) * ar);
-  const cellH = cellW / ar;
-  const gridW = cellW * n * zoom;
-  const gridH = cellH * n * zoom;
-  const ox = (pw - gridW) / 2;
-  const oy = (ph - gridH) / 2;
-  const tw = state.tile.width;
-  const th = state.tile.height;
+  // At 100% the n × n repeat fits the pane; zoom scales the tiles around it.
+  const tw = Math.min(pw / n, (ph / n) * ar) * zoom;   // on-screen tile width, CSS px
+  const th = tw / ar;                                   // on-screen tile height, CSS px
+  const tileW = state.tile.width;
+  const tileH = state.tile.height;
 
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, 0, pw, ph);
-  ctx.clip();
+  // Top-left of the centred n × n block, moved by the pan offset and wrapped to one tile.
+  const originX = pw / 2 - (n * tw) / 2 + state.panX;
+  const originY = ph / 2 - (n * th) / 2 + state.panY;
+  const ox = ((originX % tw) + tw) % tw;
+  const oy = ((originY % th) + th) % th;
+  const cols = Math.ceil((pw - ox) / tw) + 1;
+  const rows = Math.ceil((ph - oy) / th) + 1;
 
-  if (state.format === "jpeg") {
-    ctx.fillStyle = state.matte;
-    ctx.fillRect(ox, oy, gridW, gridH);
-  }
-
+  // One pattern fill covers the whole pane, starting one tile up and to the left.
   ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = zoom < 1 ? "high" : "medium";
-  ctx.translate(ox, oy);
-  ctx.scale((cellW * zoom) / tw, (cellH * zoom) / th);
+  ctx.imageSmoothingQuality = "high";
+  ctx.translate(ox - tw, oy - th);
+  ctx.scale(tw / tileW, th / tileH);
   ctx.fillStyle = ctx.createPattern(state.tile, "repeat");
-  ctx.fillRect(0, 0, tw * n, th * n);
-  ctx.restore();
+  ctx.fillRect(0, 0, cols * tileW, rows * tileH);
+}
+
+/* ---------- preview view: zoom + pan ---------- */
+
+function syncZoomUI() {
+  const pct = Math.round(state.zoom * 100);
+  if (Number(zoomRange.value) !== pct) zoomRange.value = String(pct);
+  zoomOut.textContent = `${pct}%`;
+  zoomMinus.disabled = state.zoom <= ZOOM_MIN + 1e-9;
+  zoomPlus.disabled = state.zoom >= ZOOM_MAX - 1e-9;
+  zoomReset.disabled = Math.abs(state.zoom - 1) < 1e-9 && state.panX === 0 && state.panY === 0;
+}
+
+function setZoom(z) {
+  state.zoom = clamp(Math.round(z * 100) / 100, ZOOM_MIN, ZOOM_MAX);
+  syncZoomUI();
+  requestRender();
+}
+
+function resetPreviewView() {
+  state.zoom = 1;
+  state.panX = 0;
+  state.panY = 0;
+  syncZoomUI();
+  requestRender();
+  liveStatus.textContent = "Preview view reset: 100%, centred.";
 }
 
 /* ---------- UI sync ---------- */
@@ -689,6 +728,12 @@ function startEditing(img, w, h, name, size) {
   state.lastSaved = null;
   state.drag = null;
   state.busy = false;
+  state.zoom = 1;
+  state.panX = 0;
+  state.panY = 0;
+  state.panDrag = null;
+  previewWrap.classList.remove("is-panning");
+  syncZoomUI();
   document.body.classList.remove("is-dragging");
 
   hideNotices();
@@ -1055,17 +1100,82 @@ repeatSeg.addEventListener("click", (e) => {
   const btn = e.target.closest("button[data-repeat]");
   if (!btn) return;
   state.repeat = Number(btn.dataset.repeat);
+  state.panX = 0;
+  state.panY = 0;
   for (const b of repeatSeg.querySelectorAll("button")) {
     const on = b === btn;
     b.classList.toggle("is-active", on);
     b.setAttribute("aria-pressed", String(on));
   }
+  syncZoomUI();
   requestRender();
 });
 
-zoomRange.addEventListener("input", () => {
-  state.zoom = Number(zoomRange.value) / 100;
-  zoomOut.textContent = `${zoomRange.value}%`;
+zoomRange.addEventListener("input", () => setZoom(Number(zoomRange.value) / 100));
+zoomMinus.addEventListener("click", () => setZoom(state.zoom - ZOOM_BUTTON_STEP));
+zoomPlus.addEventListener("click", () => setZoom(state.zoom + ZOOM_BUTTON_STEP));
+zoomReset.addEventListener("click", resetPreviewView);
+
+// Drag the repeating tile around inside the preview.
+previewCanvas.addEventListener("pointerdown", (e) => {
+  if (!state.img || e.button > 0 || state.panDrag) return;
+  e.preventDefault();
+  previewCanvas.focus({ preventScroll: true });
+  state.panDrag = {
+    pointerId: e.pointerId,
+    x: e.clientX,
+    y: e.clientY,
+    px: state.panX,
+    py: state.panY,
+  };
+  previewWrap.classList.add("is-panning");
+  try { previewCanvas.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+});
+
+previewCanvas.addEventListener("pointermove", (e) => {
+  const d = state.panDrag;
+  if (!d || e.pointerId !== d.pointerId) return;
+  state.panX = d.px + (e.clientX - d.x);
+  state.panY = d.py + (e.clientY - d.y);
+  syncZoomUI();
+  requestRender();
+});
+
+function endPan(e) {
+  const d = state.panDrag;
+  if (!d || (e && e.pointerId !== undefined && e.pointerId !== d.pointerId)) return;
+  try { previewCanvas.releasePointerCapture?.(d.pointerId); } catch { /* ignore */ }
+  state.panDrag = null;
+  previewWrap.classList.remove("is-panning");
+}
+
+previewCanvas.addEventListener("pointerup", endPan);
+previewCanvas.addEventListener("pointercancel", endPan);
+previewCanvas.addEventListener("lostpointercapture", () => {
+  if (!state.panDrag) return;
+  state.panDrag = null;
+  previewWrap.classList.remove("is-panning");
+});
+previewCanvas.addEventListener("dblclick", resetPreviewView);
+
+previewCanvas.addEventListener("keydown", (e) => {
+  if (!state.img) return;
+  const panStep = e.shiftKey ? PAN_KEY_STEP * 3 : PAN_KEY_STEP;
+  const zoomStep = e.shiftKey ? 0.1 : ZOOM_BUTTON_STEP;
+  switch (e.key) {
+    case "ArrowLeft": state.panX += panStep; break;
+    case "ArrowRight": state.panX -= panStep; break;
+    case "ArrowUp": state.panY += panStep; break;
+    case "ArrowDown": state.panY -= panStep; break;
+    case "+":
+    case "=": setZoom(state.zoom + zoomStep); e.preventDefault(); return;
+    case "-":
+    case "_": setZoom(state.zoom - zoomStep); e.preventDefault(); return;
+    case "0": resetPreviewView(); e.preventDefault(); return;
+    default: return;
+  }
+  e.preventDefault();
+  syncZoomUI();
   requestRender();
 });
 
@@ -1229,3 +1339,4 @@ if (!canEncodeAvif()) {
   formatSeg.classList.add("cols-3");
 }
 selectFormat("png");
+syncZoomUI();

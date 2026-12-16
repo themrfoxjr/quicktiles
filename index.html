@@ -172,16 +172,21 @@
               </div>
             </div>
             <div class="preview-wrap" id="previewWrap">
-              <canvas id="previewCanvas" aria-label="Tiled preview of the cropped and rotated image"></canvas>
+              <canvas id="previewCanvas" tabindex="0"
+                      aria-label="Tiled preview of the cropped and rotated image. Drag to pan around the repeating tile. With the preview focused, arrow keys pan, plus and minus zoom, and 0 resets the view."></canvas>
+              <span class="preview-chip" id="previewSize"></span>
             </div>
             <div class="preview-foot">
-              <label class="zoom-field">
-                <span>Zoom</span>
-                <input type="range" id="zoomRange" min="50" max="300" step="10" value="100">
+              <div class="zoom-field">
+                <span id="zoomLabel">Zoom</span>
+                <button class="zoom-btn" id="zoomMinus" type="button" aria-label="Zoom preview out">−</button>
+                <input type="range" id="zoomRange" min="50" max="400" step="5" value="100" aria-labelledby="zoomLabel">
+                <button class="zoom-btn" id="zoomPlus" type="button" aria-label="Zoom preview in">+</button>
                 <output id="zoomOut" for="zoomRange">100%</output>
-              </label>
-              <span class="preview-size" id="previewSize"></span>
+              </div>
+              <button class="link" id="zoomReset" type="button" title="Recentre the tile at 100% zoom" disabled>Reset view</button>
             </div>
+            <p class="preview-tip">Drag the preview to pan around the repeat. Double-click or Reset view to recentre.</p>
             <p class="warn" id="previewWarn" role="status" hidden>
               <span id="warnText"></span>
               <button class="link" id="warnFit" type="button">Fit inside</button>

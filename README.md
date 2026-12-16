@@ -20,8 +20,11 @@ custom domain.
   Rotation pivots on the crop centre, so the selection stays under the frame.
 - **Numeric fields** for X, Y, W, H and angle, plus `0°` and `Fit inside image`
   (shrinks and slides the crop so no corner falls outside a rotated image).
-- **Repeat check** — the cropped, rotated tile is redrawn and repeated 2×2 to 5×5 on
-  every change, with a zoom slider for inspecting seams.
+- **Repeat check** — a large preview of the cropped, rotated tile repeated as an endless
+  plane. The 2×2 to 5×5 buttons set how many repeats fill the pane at 100%; zoom runs from
+  50% to 400% with the −/+ buttons, the slider, or the `+`/`-` keys. Drag the preview with a
+  mouse, finger or the arrow keys to pan around the repeat (the texture tiles on forever, so
+  there are no edges to hit); double-click, press `0`, or use **Reset view** to recentre.
 - **Download** the result as PNG, JPG, WebP or AVIF (AVIF is offered when the browser
   can encode it). JPEG/WebP/AVIF have a quality slider; JPG fills transparent corners
   with a matte colour you pick. Files are named `<original>-tile.<ext>`.
